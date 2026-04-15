@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FraudShield — Fraud Detection System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ═══════════════════════════════════════════════════════════════
+   DESIGN SYSTEM — Dark industrial security aesthetic
+   ═══════════════════════════════════════════════════════════════ */
+:root {
+  --bg:        #080c10;
+  --surface:   #0d1117;
+  --surface2:  #161b22;
+  --border:    #21262d;
+  --accent:    #00e5ff;
+  --accent2:   #ff3860;
+  --warn:      #f5a623;
+  --ok:        #00c853;
+  --text:      #e6edf3;
+  --text-dim:  #7d8590;
+  --font-head: 'Syne', sans-serif;
+  --font-mono: 'Space Mono', monospace;
+  --radius:    6px;
+  --glow:      0 0 20px rgba(0,229,255,.15);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--font-mono);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* scanline texture */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,229,255,.01) 2px, rgba(0,229,255,.01) 4px);
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* ─── LAYOUT ─────────────────────────────────────────────── */
+.app { display: flex; min-height: 100vh; }
+
+.sidebar {
+  width: 220px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  z-index: 100;
+}
+
+.main { margin-left: 220px; flex: 1; display: flex; flex-direction: column; }
+
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 32px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.content { padding: 32px; flex: 1; }
+
+/* ─── SIDEBAR ────────────────────────────────────────────── */
+.logo {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.logo-mark {
+  font-family: var(--font-head);
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: -.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.logo-mark span { font-size: 11px; color: var(--text-dim); font-weight: 400; display: block; letter-spacing: 2px; }
+
+.nav-section { padding: 12px 12px 0; }
+.nav-label { font-size: 9px; letter-spacing: 3px; color: var(--text-dim); padding: 8px 8px 4px; text-transform: uppercase; }
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-dim);
+  transition: all .15s;
+  margin-bottom: 2px;
+  border: 1px solid transparent;
+}
+.nav-item:hover { color: var(--text); background: var(--surface2); }
+.nav-item.active {
+  color: var(--accent);
+  background: rgba(0,229,255,.08);
+  border-color: rgba(0,229,255,.2);
+}
+.nav-item .icon { font-size: 14px; width: 18px; text-align: center; }
+.nav-badge {
+  margin-left: auto;
+  background: var(--accent2);
+  color: white;
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 20px;
+  font-weight: 700;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  padding: 12px;
+  border-top: 1px solid var(--border);
+}
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: var(--radius);
+  background: var(--surface2);
+}
+.user-avatar {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), #7c3aed);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; color: white;
+  flex-shrink: 0;
+}
+.user-info { font-size: 10px; line-height: 1.4; }
+.user-info strong { color: var(--text); display: block; }
+.user-info span { color: var(--text-dim); }
+
+/* ─── TOPBAR ─────────────────────────────────────────────── */
+.page-title { font-family: var(--font-head); font-size: 15px; font-weight: 700; }
+.live-indicator {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: var(--ok);
+}
+.live-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: .5; transform: scale(1.3); }
+}
+
+/* ─── PAGES ──────────────────────────────────────────────── */
+.page { display: none; animation: fadeUp .3s ease; }
+.page.active { display: block; }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ─── STAT CARDS ─────────────────────────────────────────── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 28px;
+}
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color .2s;
+}
+.stat-card:hover { border-color: var(--accent); box-shadow: var(--glow); }
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+}
+.stat-card.blue::before  { background: var(--accent); }
+.stat-card.red::before   { background: var(--accent2); }
+.stat-card.warn::before  { background: var(--warn); }
+.stat-card.green::before { background: var(--ok); }
+
+.stat-label { font-size: 9px; letter-spacing: 2px; color: var(--text-dim); text-transform: uppercase; margin-bottom: 8px; }
+.stat-value { font-family: var(--font-head); font-size: 28px; font-weight: 800; line-height: 1; }
+.stat-sub   { font-size: 10px; color: var(--text-dim); margin-top: 6px; }
+.stat-icon  { position: absolute; top: 16px; right: 16px; font-size: 22px; opacity: .15; }
+
+/* ─── CHARTS GRID ────────────────────────────────────────── */
+.charts-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; margin-bottom: 24px; }
+.chart-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+.chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.chart-title { font-family: var(--font-head); font-size: 13px; font-weight: 700; }
+.chart-tag {
+  font-size: 9px;
+  padding: 3px 8px;
+  border-radius: 20px;
+  background: rgba(0,229,255,.1);
+  color: var(--accent);
+  letter-spacing: 1px;
+}
+canvas { max-height: 200px; }
+
+/* ─── TABLE ──────────────────────────────────────────────── */
+.table-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.table-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.table-title { font-family: var(--font-head); font-size: 13px; font-weight: 700; }
+
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+thead { background: var(--surface2); }
+th {
+  padding: 10px 16px;
+  text-align: left;
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  font-weight: 400;
+  white-space: nowrap;
+}
+td { padding: 11px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(255,255,255,.02); }
+
+/* ─── BADGES ─────────────────────────────────────────────── */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .5px;
+  white-space: nowrap;
+}
+.badge::before { content: '●'; font-size: 7px; }
+.badge-fraud      { background: rgba(255,56,96,.15); color: var(--accent2); }
+.badge-suspicious { background: rgba(245,166,35,.15); color: var(--warn); }
+.badge-genuine    { background: rgba(0,200,83,.15); color: var(--ok); }
+.badge-blocked    { background: rgba(255,56,96,.1); color: #ff6b8a; }
+.badge-active     { background: rgba(0,200,83,.1); color: var(--ok); }
+.badge-high       { background: rgba(255,56,96,.15); color: var(--accent2); }
+.badge-medium     { background: rgba(245,166,35,.15); color: var(--warn); }
+.badge-low        { background: rgba(0,200,83,.15); color: var(--ok); }
+
+/* ─── SCORE BAR ──────────────────────────────────────────── */
+.score-wrap { display: flex; align-items: center; gap: 8px; min-width: 100px; }
+.score-bar-bg { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.score-bar-fill { height: 100%; border-radius: 2px; transition: width .4s; }
+.score-num { font-size: 11px; font-weight: 700; min-width: 24px; text-align: right; }
+
+/* ─── BUTTONS ────────────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 16px;
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: pointer;
+  border: none;
+  transition: all .15s;
+  white-space: nowrap;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #000;
+  font-weight: 700;
+}
+.btn-primary:hover { background: #33ebff; box-shadow: 0 0 15px rgba(0,229,255,.3); }
+.btn-danger  { background: rgba(255,56,96,.15); color: var(--accent2); border: 1px solid rgba(255,56,96,.3); }
+.btn-danger:hover { background: rgba(255,56,96,.25); }
+.btn-success { background: rgba(0,200,83,.15); color: var(--ok); border: 1px solid rgba(0,200,83,.3); }
+.btn-ghost   { background: var(--surface2); color: var(--text-dim); border: 1px solid var(--border); }
+.btn-ghost:hover { color: var(--text); border-color: var(--text-dim); }
+.btn-sm { padding: 5px 10px; font-size: 10px; }
+
+/* ─── INPUTS ─────────────────────────────────────────────── */
+input, select {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 9px 12px;
+  width: 100%;
+  outline: none;
+  transition: border-color .15s;
+}
+input:focus, select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0,229,255,.1);
+}
+.form-group { margin-bottom: 16px; }
+.form-label { font-size: 10px; letter-spacing: 1px; color: var(--text-dim); display: block; margin-bottom: 6px; }
+
+/* ─── SIMULATION PANEL ───────────────────────────────────── */
+.sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.sim-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+}
+.sim-result {
+  margin-top: 20px;
+  padding: 20px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  display: none;
+}
+.sim-result.visible { display: block; animation: fadeUp .3s ease; }
+.result-score {
+  font-family: var(--font-head);
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.result-label { font-size: 13px; font-weight: 700; letter-spacing: 1px; margin-bottom: 16px; }
+.explanation-list { list-style: none; }
+.explanation-list li {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--text-dim);
+}
+.explanation-list li:last-child { border-bottom: none; }
+.explanation-list li::before { content: '▸'; color: var(--warn); flex-shrink: 0; margin-top: 1px; }
+.source-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.source-tag {
+  font-size: 10px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: rgba(245,166,35,.1);
+  color: var(--warn);
+  border: 1px solid rgba(245,166,35,.2);
+}
+
+/* ─── ALERT BANNER ───────────────────────────────────────── */
+.alert {
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  margin-bottom: 16px;
+  border-left: 3px solid;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.alert-error   { background: rgba(255,56,96,.1); border-color: var(--accent2); color: #ff8fab; }
+.alert-success { background: rgba(0,200,83,.1); border-color: var(--ok); color: #69f0ae; }
+.alert-warn    { background: rgba(245,166,35,.1); border-color: var(--warn); color: #ffc947; }
+
+/* ─── LOGIN SCREEN ───────────────────────────────────────── */
+#login-screen {
+  position: fixed; inset: 0;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+.login-box {
+  width: 380px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 40px;
+  box-shadow: 0 24px 80px rgba(0,0,0,.5);
+}
+.login-logo {
+  font-family: var(--font-head);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--accent);
+  text-align: center;
+  margin-bottom: 4px;
+}
+.login-sub { font-size: 10px; color: var(--text-dim); text-align: center; letter-spacing: 2px; margin-bottom: 32px; }
+
+.tab-row { display: flex; background: var(--surface2); border-radius: var(--radius); padding: 3px; margin-bottom: 24px; }
+.tab-btn {
+  flex: 1; padding: 7px; text-align: center;
+  font-family: var(--font-mono); font-size: 11px;
+  cursor: pointer; border-radius: 4px;
+  border: none; background: transparent; color: var(--text-dim);
+  transition: all .15s;
+}
+.tab-btn.active { background: var(--surface); color: var(--accent); }
+
+.otp-box {
+  display: flex; gap: 8px; margin-bottom: 16px;
+}
+.otp-input {
+  flex: 1; text-align: center;
+  font-size: 20px; font-weight: 700;
+  padding: 12px; letter-spacing: 6px;
+}
+
+/* ─── USER RISK BARS ─────────────────────────────────────── */
+.risk-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.risk-row:last-child { border-bottom: none; }
+.risk-name { width: 130px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.risk-bar-wrap { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.risk-bar { height: 100%; border-radius: 3px; }
+.risk-score-label { font-size: 11px; font-weight: 700; min-width: 30px; text-align: right; }
+
+/* ─── FILTER BAR ─────────────────────────────────────────── */
+.filter-bar { display: flex; gap: 8px; margin-bottom: 16px; align-items: center; flex-wrap: wrap; }
+.filter-bar input, .filter-bar select { width: auto; flex-shrink: 0; }
+.filter-bar input { flex: 1; min-width: 160px; }
+
+/* ─── LOADING ────────────────────────────────────────────── */
+.loading {
+  display: flex; align-items: center; justify-content: center;
+  padding: 40px; color: var(--text-dim); gap: 10px; font-size: 12px;
+}
+.spinner {
+  width: 16px; height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ─── EXPLANATION MODAL ──────────────────────────────────── */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.7);
+  z-index: 500;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  width: 560px;
+  max-width: 95vw;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 28px;
+  animation: fadeUp .2s ease;
+}
+.modal-title { font-family: var(--font-head); font-size: 16px; font-weight: 800; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+.modal-close { cursor: pointer; color: var(--text-dim); font-size: 18px; }
+.modal-section { margin-bottom: 20px; }
+.modal-section-title { font-size: 9px; letter-spacing: 2px; color: var(--text-dim); text-transform: uppercase; margin-bottom: 10px; }
+.factor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.factor-chip {
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  font-size: 11px;
+  display: flex; align-items: center; gap: 6px;
+}
+.factor-chip.active  { background: rgba(255,56,96,.1); color: var(--accent2); border: 1px solid rgba(255,56,96,.2); }
+.factor-chip.inactive { background: var(--surface2); color: var(--text-dim); border: 1px solid var(--border); }
+
+/* ─── RESPONSIVE ─────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .charts-grid { grid-template-columns: 1fr; }
+  .sim-grid    { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .stats-grid { grid-template-columns: 1fr; }
+  .sidebar { display: none; }
+  .main { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ LOGIN SCREEN ════════════════════════════════════════ -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">⬡ FraudShield</div>
+    <div class="login-sub">FRAUD DETECTION SYSTEM v2.0</div>
+
+    <div class="tab-row">
+      <button class="tab-btn active" onclick="switchLoginTab('user')">USER LOGIN</button>
+      <button class="tab-btn"       onclick="switchLoginTab('admin')">ADMIN LOGIN</button>
+    </div>
+
+    <div id="login-alert" style="display:none"></div>
+
+    <!-- Step 1: email / password -->
+    <div id="login-step1">
+      <div class="form-group">
+        <label class="form-label">EMAIL ADDRESS</label>
+        <input type="email" id="login-email" placeholder="user@example.com" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">PASSWORD</label>
+        <input type="password" id="login-pass" placeholder="••••••••" />
+      </div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="sendOtp()">
+        SEND OTP →
+      </button>
+    </div>
+
+    <!-- Step 2: OTP (user only) -->
+    <div id="login-step2" style="display:none">
+      <div class="alert alert-warn">📱 OTP sent! Check console/network tab for demo.</div>
+      <div class="form-group">
+        <label class="form-label">ENTER 6-DIGIT OTP</label>
+        <input class="otp-input" type="text" id="otp-input" maxlength="6" placeholder="000000" autocomplete="one-time-code" />
+      </div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="verifyOtp()">
+        VERIFY & LOGIN →
+      </button>
+      <button class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:8px" onclick="resetLogin()">
+        ← BACK
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ APP SHELL ════════════════════════════════════════════ -->
+<div class="app" id="app-shell" style="display:none">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-mark">
+        ⬡ FraudShield
+        <span style="margin-left:auto">LIVE</span>
+      </div>
+    </div>
+
+    <div class="nav-section" id="user-nav">
+      <div class="nav-label">User</div>
+      <div class="nav-item active" onclick="showPage('dashboard')">
+        <span class="icon">◈</span> Dashboard
+      </div>
+      <div class="nav-item" onclick="showPage('simulate')">
+        <span class="icon">⚡</span> Simulate Txn
+      </div>
+      <div class="nav-item" onclick="showPage('history')">
+        <span class="icon">◷</span> History
+      </div>
+    </div>
+
+    <div class="nav-section" id="admin-nav" style="display:none">
+      <div class="nav-label">Admin</div>
+      <div class="nav-item" onclick="showPage('admin-overview')">
+        <span class="icon">◈</span> Overview
+      </div>
+      <div class="nav-item" onclick="showPage('live-feed')">
+        <span class="icon">⚡</span> Live Feed
+        <span class="nav-badge" id="alert-badge">0</span>
+      </div>
+      <div class="nav-item" onclick="showPage('analytics')">
+        <span class="icon">▤</span> Analytics
+      </div>
+      <div class="nav-item" onclick="showPage('users-panel')">
+        <span class="icon">◉</span> Users
+      </div>
+      <div class="nav-item" onclick="showPage('merchants-panel')">
+        <span class="icon">◍</span> Merchants
+      </div>
+      <div class="nav-item" onclick="showPage('otp-logs')">
+        <span class="icon">⊟</span> OTP Logs
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="avatar-initials">?</div>
+        <div class="user-info">
+          <strong id="sidebar-name">Loading...</strong>
+          <span id="sidebar-role">—</span>
+        </div>
+      </div>
+      <button class="btn btn-ghost" style="width:100%;margin-top:8px;justify-content:center" onclick="logout()">
+        LOGOUT
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <span class="page-title" id="page-title">Dashboard</span>
+      <div class="live-indicator">
+        <div class="live-dot"></div>
+        SYSTEM ACTIVE
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- ── USER DASHBOARD ──────────────────────────────── -->
+      <div class="page active" id="page-dashboard">
+        <div class="stats-grid" id="user-stats">
+          <div class="stat-card blue"><div class="stat-icon">⚡</div><div class="stat-label">TOTAL TRANSACTIONS</div><div class="stat-value" id="u-total">—</div><div class="stat-sub">all time</div></div>
+          <div class="stat-card red"><div class="stat-icon">⊘</div><div class="stat-label">FRAUD DETECTED</div><div class="stat-value" id="u-fraud">—</div><div class="stat-sub">blocked transactions</div></div>
+          <div class="stat-card warn"><div class="stat-icon">◉</div><div class="stat-label">SUSPICIOUS</div><div class="stat-value" id="u-susp">—</div><div class="stat-sub">flagged for review</div></div>
+          <div class="stat-card green"><div class="stat-icon">✓</div><div class="stat-label">GENUINE</div><div class="stat-value" id="u-genuine">—</div><div class="stat-sub">approved</div></div>
+        </div>
+
+        <div class="table-card">
+          <div class="table-header">
+            <span class="table-title">Recent Transactions</span>
+            <button class="btn btn-ghost btn-sm" onclick="loadHistory()">↺ Refresh</button>
+          </div>
+          <div id="history-table-wrap"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+        </div>
+      </div>
+
+      <!-- ── SIMULATE ────────────────────────────────────── -->
+      <div class="page" id="page-simulate">
+        <div class="sim-grid">
+          <div class="sim-card">
+            <div class="chart-title" style="margin-bottom:20px">⚡ Transaction Simulator</div>
+            <div class="form-group">
+              <label class="form-label">MERCHANT</label>
+              <select id="sim-merchant">
+                <option value="1">Amazon India (LOW risk)</option>
+                <option value="2">QuickCash ATM (HIGH risk)</option>
+                <option value="3">Zomato Food (LOW risk)</option>
+                <option value="4">CryptoBazaar (HIGH risk)</option>
+                <option value="5">FashionHub (MEDIUM risk)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">AMOUNT (₹)</label>
+              <input type="number" id="sim-amount" value="1000" min="1" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">LOCATION</label>
+              <select id="sim-location">
+                <option>Chennai</option>
+                <option>Bangalore</option>
+                <option>Mumbai</option>
+                <option>Delhi</option>
+                <option>Hyderabad</option>
+                <option>Moscow</option>
+                <option>London</option>
+                <option>Dubai</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">DEVICE</label>
+              <select id="sim-device">
+                <option>Android</option>
+                <option>iPhone</option>
+                <option>Windows</option>
+                <option>Unknown</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">USER ID (demo)</label>
+              <input type="number" id="sim-user" value="1" min="1" max="4" />
+            </div>
+            <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="simulateTransaction()">
+              ⚡ RUN FRAUD ANALYSIS
+            </button>
+          </div>
+
+          <div>
+            <div class="sim-card" style="margin-bottom:16px">
+              <div class="chart-title" style="margin-bottom:12px">🎯 Quick Scenarios</div>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <button class="btn btn-ghost" style="justify-content:flex-start;font-size:11px" onclick="loadScenario('normal')">✓ Normal Purchase — Chennai, ₹800</button>
+                <button class="btn btn-ghost" style="justify-content:flex-start;font-size:11px" onclick="loadScenario('high_amount')">⚠ High Amount — ₹85,000 from usual location</button>
+                <button class="btn btn-ghost" style="justify-content:flex-start;font-size:11px" onclick="loadScenario('geo')">📍 Location Anomaly — Moscow, new device</button>
+                <button class="btn btn-ghost" style="justify-content:flex-start;font-size:11px" onclick="loadScenario('risky_merchant')">🚨 Risky Merchant + High Amount</button>
+              </div>
+            </div>
+
+            <div class="sim-result" id="sim-result">
+              <div style="display:flex;align-items:flex-end;gap:12px;margin-bottom:8px">
+                <div class="result-score" id="res-score">—</div>
+                <div style="margin-bottom:8px">
+                  <div class="result-label" id="res-label">—</div>
+                  <div style="font-size:10px;color:var(--text-dim)" id="res-action">—</div>
+                </div>
+              </div>
+              <div class="score-wrap" style="margin-bottom:16px">
+                <div class="score-bar-bg" style="height:8px">
+                  <div class="score-bar-fill" id="res-bar" style="width:0%;background:var(--ok)"></div>
+                </div>
+              </div>
+
+              <div style="font-size:10px;letter-spacing:2px;color:var(--text-dim);margin-bottom:8px">WHY FLAGGED</div>
+              <ul class="explanation-list" id="res-reasons"></ul>
+
+              <div style="font-size:10px;letter-spacing:2px;color:var(--text-dim);margin:12px 0 8px">FROM WHERE</div>
+              <div class="source-tags" id="res-sources"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── HISTORY (User) ──────────────────────────────── -->
+      <div class="page" id="page-history">
+        <div class="table-card">
+          <div class="table-header">
+            <span class="table-title">Transaction History</span>
+            <button class="btn btn-ghost btn-sm" onclick="loadHistory()">↺ Refresh</button>
+          </div>
+          <div id="history-full-wrap"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+        </div>
+      </div>
+
+      <!-- ── ADMIN OVERVIEW ──────────────────────────────── -->
+      <div class="page" id="page-admin-overview">
+        <div class="stats-grid">
+          <div class="stat-card blue"><div class="stat-icon">⚡</div><div class="stat-label">TOTAL TRANSACTIONS</div><div class="stat-value" id="a-total">—</div><div class="stat-sub">all time</div></div>
+          <div class="stat-card red"><div class="stat-icon">⊘</div><div class="stat-label">FRAUD BLOCKED</div><div class="stat-value" id="a-fraud">—</div><div class="stat-sub">high risk blocked</div></div>
+          <div class="stat-card warn"><div class="stat-icon">◉</div><div class="stat-label">SUSPICIOUS</div><div class="stat-value" id="a-susp">—</div><div class="stat-sub">flagged</div></div>
+          <div class="stat-card green"><div class="stat-icon">◉</div><div class="stat-label">BLOCKED USERS</div><div class="stat-value" id="a-blocked">—</div><div class="stat-sub">out of <span id="a-total-users">—</span></div></div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="chart-header">
+              <span class="chart-title">Fraud Trends (30 days)</span>
+              <span class="chart-tag">TIME SERIES</span>
+            </div>
+            <canvas id="trends-chart"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header">
+              <span class="chart-title">Prediction Distribution</span>
+              <span class="chart-tag">DONUT</span>
+            </div>
+            <canvas id="dist-chart"></canvas>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="chart-header">
+              <span class="chart-title">Device Fraud Rate</span>
+              <span class="chart-tag">BAR</span>
+            </div>
+            <canvas id="device-chart"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header">
+              <span class="chart-title">User Risk Scores</span>
+              <span class="chart-tag">RANKING</span>
+            </div>
+            <div id="user-risk-wrap"><div class="loading"><div class="spinner"></div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── LIVE FEED ────────────────────────────────────── -->
+      <div class="page" id="page-live-feed">
+        <div class="filter-bar">
+          <select id="pred-filter" onchange="loadLiveFeed()">
+            <option value="">All Predictions</option>
+            <option value="FRAUD">FRAUD only</option>
+            <option value="SUSPICIOUS">SUSPICIOUS only</option>
+            <option value="GENUINE">GENUINE only</option>
+          </select>
+          <button class="btn btn-ghost btn-sm" onclick="loadLiveFeed()">↺ Refresh</button>
+          <button class="btn btn-primary btn-sm" onclick="toggleAutoRefresh()" id="auto-btn">▶ AUTO</button>
+        </div>
+        <div class="table-card">
+          <div class="table-header">
+            <span class="table-title">Live Transaction Feed</span>
+            <span style="font-size:10px;color:var(--text-dim)" id="feed-count">—</span>
+          </div>
+          <div id="live-feed-wrap"><div class="loading"><div class="spinner"></div>Loading...</div></div>
+        </div>
+      </div>
+
+      <!-- ── ANALYTICS ───────────────────────────────────── -->
+      <div class="page" id="page-analytics">
+        <div class="charts-grid" style="margin-bottom:24px">
+          <div class="chart-card">
+            <div class="chart-header"><span class="chart-title">Fraud Heatmap by Location</span><span class="chart-tag">GEO</span></div>
+            <div id="heatmap-wrap"><div class="loading"><div class="spinner"></div></div></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-header"><span class="chart-title">Merchant Fraud Rate</span><span class="chart-tag">BAR</span></div>
+            <canvas id="merchant-chart"></canvas>
+          </div>
+        </div>
+        <div class="table-card">
+          <div class="table-header"><span class="table-title">Fraud Alerts</span></div>
+          <div id="alerts-wrap"><div class="loading"><div class="spinner"></div></div></div>
+        </div>
+      </div>
+
+      <!-- ── USERS PANEL ─────────────────────────────────── -->
+      <div class="page" id="page-users-panel">
+        <div class="filter-bar">
+          <input type="text" id="user-search" placeholder="Search name or email..." oninput="filterUsers()" />
+        </div>
+        <div class="table-card">
+          <div class="table-header"><span class="table-title">User Management</span></div>
+          <div id="users-wrap"><div class="loading"><div class="spinner"></div></div></div>
+        </div>
+      </div>
+
+      <!-- ── MERCHANTS PANEL ─────────────────────────────── -->
+      <div class="page" id="page-merchants-panel">
+        <div class="table-card">
+          <div class="table-header"><span class="table-title">Merchant Management</span></div>
+          <div id="merchants-wrap"><div class="loading"><div class="spinner"></div></div></div>
+        </div>
+      </div>
+
+      <!-- ── OTP LOGS ────────────────────────────────────── -->
+      <div class="page" id="page-otp-logs">
+        <div class="table-card">
+          <div class="table-header"><span class="table-title">OTP Verification Logs</span></div>
+          <div id="otp-wrap"><div class="loading"><div class="spinner"></div></div></div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- ── EXPLANATION MODAL ──────────────────────────────────── -->
+<div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+  <div class="modal" id="modal-box">
+    <div class="modal-title">
+      Fraud Explanation
+      <span class="modal-close" onclick="closeModal()">✕</span>
+    </div>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// CONFIG
+// ══════════════════════════════════════════════════════════════
+const API = 'http://localhost:5000/api';
+let authToken   = null;
+let currentRole = null;
+let currentUser = null;
+let autoRefreshTimer = null;
+let usersData = [];
+let loginMode = 'user';  // 'user' | 'admin'
+let pendingUserId = null;
+let pendingPassword = null;
+
+// ── Charts registry ──────────────────────────────────────────
+const charts = {};
+
+// ══════════════════════════════════════════════════════════════
+// API HELPERS
+// ══════════════════════════════════════════════════════════════
+async function api(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+  try {
+    const res = await fetch(API + path, { ...opts, headers });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  } catch (e) {
+    throw e;
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// LOGIN
+// ══════════════════════════════════════════════════════════════
+function switchLoginTab(mode) {
+  loginMode = mode;
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', i === (mode==='user' ? 0 : 1)));
+  resetLogin();
+}
+
+function showLoginAlert(msg, type='error') {
+  const el = document.getElementById('login-alert');
+  el.innerHTML = `<div class="alert alert-${type}">${msg}</div>`;
+  el.style.display = 'block';
+}
+
+function resetLogin() {
+  document.getElementById('login-step1').style.display = '';
+  document.getElementById('login-step2').style.display = 'none';
+  document.getElementById('login-alert').style.display = 'none';
+  pendingUserId = null; pendingPassword = null;
+}
+
+async function sendOtp() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  if (!email || !pass) { showLoginAlert('Email and password required'); return; }
+
+  if (loginMode === 'admin') {
+    // Admin: direct login
+    try {
+      const data = await api('/auth/admin/login', { method:'POST', body: JSON.stringify({ email, password: pass }) });
+      finishLogin(data.token, { ...data.admin, role: data.admin.role });
+    } catch(e) { showLoginAlert(e.message); }
+    return;
+  }
+
+  try {
+    const data = await api('/auth/send-otp', { method:'POST', body: JSON.stringify({ email }) });
+    pendingUserId  = data.user_id;
+    pendingPassword = pass;
+    // Demo: show OTP
+    showLoginAlert(`OTP: <strong style="letter-spacing:4px">${data.otp}</strong> (demo only — remove in prod)`, 'warn');
+    document.getElementById('login-step1').style.display = 'none';
+    document.getElementById('login-step2').style.display = '';
+  } catch(e) { showLoginAlert(e.message); }
+}
+
+async function verifyOtp() {
+  const code = document.getElementById('otp-input').value.trim();
+  try {
+    const data = await api('/auth/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify({ user_id: pendingUserId, otp: code, password: pendingPassword })
+    });
+    finishLogin(data.token, { ...data.user, role: 'USER' });
+
+    if (data.login_flags && data.login_flags.length) {
+      setTimeout(() => alert('⚠ Login Flags:\n' + data.login_flags.map(f => f.detail).join('\n')), 800);
+    }
+  } catch(e) { showLoginAlert(e.message); }
+}
+
+function finishLogin(token, user) {
+  authToken   = token;
+  currentRole = user.role;
+  currentUser = user;
+  localStorage.setItem('fds_token', token);
+  localStorage.setItem('fds_user',  JSON.stringify(user));
+
+  document.getElementById('login-screen').style.display  = 'none';
+  document.getElementById('app-shell').style.display = '';
+
+  const initials = (user.name || '?').split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
+  document.getElementById('avatar-initials').textContent = initials;
+  document.getElementById('sidebar-name').textContent    = user.name  || user.email;
+  document.getElementById('sidebar-role').textContent    = user.role  || 'USER';
+
+  const isAdmin = ['ADMIN','SUPER_ADMIN','ANALYST'].includes(user.role);
+  document.getElementById('user-nav').style.display  = isAdmin ? 'none' : '';
+  document.getElementById('admin-nav').style.display = isAdmin ? '' : 'none';
+
+  if (isAdmin) {
+    showPage('admin-overview');
+    loadAdminOverview();
+  } else {
+    showPage('dashboard');
+    loadHistory();
+    loadUserStats();
+  }
+}
+
+function logout() {
+  authToken = null; currentRole = null; currentUser = null;
+  localStorage.removeItem('fds_token'); localStorage.removeItem('fds_user');
+  document.getElementById('login-screen').style.display = '';
+  document.getElementById('app-shell').style.display = 'none';
+  if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+  resetLogin();
+}
+
+// Auto-restore session
+window.addEventListener('load', () => {
+  const t = localStorage.getItem('fds_token');
+  const u = JSON.parse(localStorage.getItem('fds_user') || 'null');
+  if (t && u) { finishLogin(t, u); }
+});
+
+// ══════════════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════════════
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+
+  const titles = {
+    'dashboard': 'My Dashboard', 'simulate': 'Transaction Simulator',
+    'history': 'Transaction History', 'admin-overview': 'Admin Overview',
+    'live-feed': 'Live Transaction Feed', 'analytics': 'Analytics & Alerts',
+    'users-panel': 'User Management', 'merchants-panel': 'Merchant Management',
+    'otp-logs': 'OTP Logs'
+  };
+  document.getElementById('page-title').textContent = titles[id] || id;
+
+  // Lazy-load data
+  if (id === 'live-feed')      loadLiveFeed();
+  if (id === 'analytics')      loadAnalytics();
+  if (id === 'users-panel')    loadUsers();
+  if (id === 'merchants-panel') loadMerchants();
+  if (id === 'otp-logs')       loadOtpLogs();
+}
+
+// ══════════════════════════════════════════════════════════════
+// USER PAGES
+// ══════════════════════════════════════════════════════════════
+async function loadUserStats() {
+  try {
+    const rows = await api('/fraud/history?limit=100');
+    const fraud = rows.filter(r => r.prediction === 'FRAUD').length;
+    const susp  = rows.filter(r => r.prediction === 'SUSPICIOUS').length;
+    const gen   = rows.filter(r => r.prediction === 'GENUINE').length;
+    document.getElementById('u-total').textContent   = rows.length;
+    document.getElementById('u-fraud').textContent   = fraud;
+    document.getElementById('u-susp').textContent    = susp;
+    document.getElementById('u-genuine').textContent = gen;
+  } catch(e) { console.error(e); }
+}
+
+async function loadHistory() {
+  const wraps = ['history-table-wrap', 'history-full-wrap'];
+  wraps.forEach(w => { if (document.getElementById(w)) document.getElementById(w).innerHTML = '<div class="loading"><div class="spinner"></div>Loading...</div>'; });
+  try {
+    const rows = await api('/fraud/history?limit=30');
+    const html = buildTxnTable(rows, false);
+    wraps.forEach(w => { if (document.getElementById(w)) document.getElementById(w).innerHTML = html; });
+    loadUserStats();
+  } catch(e) {
+    wraps.forEach(w => { if (document.getElementById(w)) document.getElementById(w).innerHTML = `<div class="alert alert-error" style="margin:16px">${e.message}</div>`; });
+  }
+}
+
+function buildTxnTable(rows, isAdmin) {
+  if (!rows.length) return '<div class="loading">No transactions found.</div>';
+  return `<table>
+    <thead><tr>
+      <th>TXN ID</th>
+      ${isAdmin ? '<th>USER</th>' : ''}
+      <th>MERCHANT</th>
+      <th>AMOUNT</th>
+      <th>LOCATION</th>
+      <th>DEVICE</th>
+      <th>TIME</th>
+      <th>RISK SCORE</th>
+      <th>PREDICTION</th>
+      <th>ACTION</th>
+    </tr></thead>
+    <tbody>${rows.map(r => `
+      <tr>
+        <td><code style="color:var(--accent);font-size:10px">#${r.txn_id}</code></td>
+        ${isAdmin ? `<td>${r.user_name || '—'}<br><span style="font-size:9px;color:var(--text-dim)">${r.email||''}</span></td>` : ''}
+        <td>${r.merchant || r.business_name || '—'}</td>
+        <td style="font-weight:700">₹${Number(r.amount).toLocaleString('en-IN')}</td>
+        <td>${r.location || '—'}</td>
+        <td style="font-size:10px;color:var(--text-dim)">${r.device || '—'}</td>
+        <td style="font-size:10px;color:var(--text-dim)">${r.txn_time ? r.txn_time.slice(0,16) : '—'}</td>
+        <td>${scoreBar(r.fraud_score)}</td>
+        <td>${predBadge(r.prediction)}</td>
+        <td>
+          ${r.prediction ? `<button class="btn btn-ghost btn-sm" onclick='openExplanation(${r.txn_id})'>WHY?</button>` : '—'}
+          ${isAdmin && r.prediction !== 'GENUINE' ? `<button class="btn btn-success btn-sm" style="margin-left:4px" onclick="adminReverse(${r.txn_id})">↺</button>` : ''}
+        </td>
+      </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+function scoreBar(score) {
+  if (score == null) return '—';
+  const color = score >= 71 ? 'var(--accent2)' : score >= 31 ? 'var(--warn)' : 'var(--ok)';
+  return `<div class="score-wrap">
+    <div class="score-bar-bg"><div class="score-bar-fill" style="width:${score}%;background:${color}"></div></div>
+    <span class="score-num" style="color:${color}">${score}</span>
+  </div>`;
+}
+
+function predBadge(p) {
+  if (!p) return '—';
+  const cls = { 'FRAUD':'fraud', 'SUSPICIOUS':'suspicious', 'GENUINE':'genuine' }[p] || '';
+  return `<span class="badge badge-${cls}">${p}</span>`;
+}
+
+// ══════════════════════════════════════════════════════════════
+// SIMULATION
+// ══════════════════════════════════════════════════════════════
+function loadScenario(scenario) {
+  const s = {
+    normal:         { merchant:1, amount:800,   location:'Chennai',  device:'Android',  user:1 },
+    high_amount:    { merchant:3, amount:85000, location:'Chennai',  device:'Android',  user:1 },
+    geo:            { merchant:4, amount:50000, location:'Moscow',   device:'Windows',  user:1 },
+    risky_merchant: { merchant:2, amount:60000, location:'Mumbai',   device:'iPhone',   user:2 }
+  }[scenario];
+  if (!s) return;
+  document.getElementById('sim-merchant').value  = s.merchant;
+  document.getElementById('sim-amount').value    = s.amount;
+  document.getElementById('sim-location').value  = s.location;
+  document.getElementById('sim-device').value    = s.device;
+  document.getElementById('sim-user').value      = s.user;
+  simulateTransaction();
+}
+
+async function simulateTransaction() {
+  const body = {
+    merchant_id: Number(document.getElementById('sim-merchant').value),
+    amount:      Number(document.getElementById('sim-amount').value),
+    location:    document.getElementById('sim-location').value,
+    device:      document.getElementById('sim-device').value,
+    account_id:  1,
+    user_id:     Number(document.getElementById('sim-user').value)
+  };
+
+  const resultEl = document.getElementById('sim-result');
+  resultEl.className = 'sim-result visible';
+  document.getElementById('res-score').textContent  = '...';
+  document.getElementById('res-label').textContent  = 'Analyzing...';
+  document.getElementById('res-reasons').innerHTML  = '';
+  document.getElementById('res-sources').innerHTML  = '';
+
+  try {
+    const r = await api('/fraud/simulate', { method:'POST', body: JSON.stringify(body) });
+    const score = r.fraud_score || 0;
+    const color = score >= 71 ? 'var(--accent2)' : score >= 31 ? 'var(--warn)' : 'var(--ok)';
+
+    document.getElementById('res-score').textContent  = score;
+    document.getElementById('res-score').style.color  = color;
+    document.getElementById('res-label').textContent  = r.prediction;
+    document.getElementById('res-label').style.color  = color;
+    document.getElementById('res-action').textContent = `Action: ${r.action}`;
+    document.getElementById('res-bar').style.width    = score + '%';
+    document.getElementById('res-bar').style.background = color;
+
+    const exp = typeof r.explanation === 'string' ? JSON.parse(r.explanation) : r.explanation;
+    const how  = exp?.how  || [];
+    const from = exp?.from_where || [];
+
+    document.getElementById('res-reasons').innerHTML = how.map(h => `<li>${h}</li>`).join('') || '<li>No anomalies detected</li>';
+    document.getElementById('res-sources').innerHTML = from.map(s => `<span class="source-tag">${s}</span>`).join('') || '<span class="source-tag">No suspicious source</span>';
+  } catch(e) {
+    document.getElementById('res-label').textContent = e.message;
+    document.getElementById('res-label').style.color = 'var(--accent2)';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// ADMIN OVERVIEW
+// ══════════════════════════════════════════════════════════════
+async function loadAdminOverview() {
+  try {
+    const stats = await api('/admin/dashboard/stats');
+    document.getElementById('a-total').textContent   = stats.total_transactions;
+    document.getElementById('a-fraud').textContent   = stats.fraud_count;
+    document.getElementById('a-susp').textContent    = stats.suspicious_count;
+    document.getElementById('a-blocked').textContent = stats.blocked_users;
+    document.getElementById('a-total-users').textContent = stats.total_users;
+
+    // Update alert badge
+    document.getElementById('alert-badge').textContent = stats.fraud_count + stats.suspicious_count;
+
+    await Promise.all([loadTrendsChart(), loadDistChart(), loadDeviceChart(), loadUserRisk()]);
+  } catch(e) { console.error(e); }
+}
+
+async function loadTrendsChart() {
+  try {
+    const data = await api('/admin/analytics/trends?days=14');
+    const labels = data.map(r => r.date ? r.date.slice(5) : '');
+    const fraud  = data.map(r => r.fraud_count || 0);
+    const susp   = data.map(r => r.suspicious_count || 0);
+    const total  = data.map(r => r.total_txns || 0);
+
+    if (charts.trends) charts.trends.destroy();
+    charts.trends = new Chart(document.getElementById('trends-chart'), {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label:'Total', data: total, borderColor:'#7d8590', borderDash:[4,2], tension:.4, pointRadius:2 },
+          { label:'Suspicious', data: susp, borderColor:'#f5a623', backgroundColor:'rgba(245,166,35,.1)', fill:true, tension:.4, pointRadius:2 },
+          { label:'Fraud', data: fraud, borderColor:'#ff3860', backgroundColor:'rgba(255,56,96,.1)', fill:true, tension:.4, pointRadius:3 }
+        ]
+      },
+      options: { responsive:true, plugins:{ legend:{ labels:{ color:'#7d8590', font:{ size:10 } } } }, scales:{
+        x:{ ticks:{ color:'#7d8590', font:{size:9} }, grid:{ color:'#21262d' } },
+        y:{ ticks:{ color:'#7d8590', font:{size:9} }, grid:{ color:'#21262d' } }
+      }}
+    });
+  } catch(e) {}
+}
+
+async function loadDistChart() {
+  try {
+    const stats = await api('/admin/dashboard/stats');
+    if (charts.dist) charts.dist.destroy();
+    charts.dist = new Chart(document.getElementById('dist-chart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Genuine', 'Suspicious', 'Fraud'],
+        datasets:[{ data:[stats.genuine_count, stats.suspicious_count, stats.fraud_count],
+          backgroundColor:['rgba(0,200,83,.7)','rgba(245,166,35,.7)','rgba(255,56,96,.7)'],
+          borderColor:'#0d1117', borderWidth:3 }]
+      },
+      options:{ responsive:true, cutout:'65%', plugins:{ legend:{ labels:{ color:'#7d8590', font:{size:10} } } } }
+    });
+  } catch(e) {}
+}
+
+async function loadDeviceChart() {
+  try {
+    const data = await api('/admin/analytics/devices');
+    if (charts.device) charts.device.destroy();
+    charts.device = new Chart(document.getElementById('device-chart'), {
+      type:'bar',
+      data:{
+        labels: data.map(r => r.device || 'Unknown'),
+        datasets:[
+          { label:'Total', data: data.map(r => r.total_txns), backgroundColor:'rgba(0,229,255,.2)', borderColor:'rgba(0,229,255,.5)', borderWidth:1 },
+          { label:'Fraud', data: data.map(r => r.fraud_count), backgroundColor:'rgba(255,56,96,.5)', borderColor:'var(--accent2)', borderWidth:1 }
+        ]
+      },
+      options:{ responsive:true, plugins:{ legend:{ labels:{ color:'#7d8590', font:{size:10} } } }, scales:{
+        x:{ ticks:{ color:'#7d8590', font:{size:9} }, grid:{ color:'#21262d' } },
+        y:{ ticks:{ color:'#7d8590', font:{size:9} }, grid:{ color:'#21262d' } }
+      }}
+    });
+  } catch(e) {}
+}
+
+async function loadUserRisk() {
+  try {
+    const users = await api('/admin/users');
+    const top = users.slice(0,6);
+    document.getElementById('user-risk-wrap').innerHTML = top.map(u => {
+      const s = u.avg_risk_score || 0;
+      const color = s >= 71 ? 'var(--accent2)' : s >= 31 ? 'var(--warn)' : 'var(--ok)';
+      return `<div class="risk-row">
+        <div class="risk-name">${u.name}</div>
+        <div class="risk-bar-wrap"><div class="risk-bar" style="width:${s}%;background:${color}"></div></div>
+        <div class="risk-score-label" style="color:${color}">${Math.round(s)}</div>
+      </div>`;
+    }).join('');
+  } catch(e) {}
+}
+
+// ══════════════════════════════════════════════════════════════
+// LIVE FEED
+// ══════════════════════════════════════════════════════════════
+async function loadLiveFeed() {
+  const pred = document.getElementById('pred-filter')?.value || '';
+  try {
+    const rows = await api('/admin/transactions/live?limit=50' + (pred ? `&prediction=${pred}` : ''));
+    document.getElementById('feed-count').textContent = `${rows.length} transactions`;
+    document.getElementById('live-feed-wrap').innerHTML = buildTxnTable(rows, true);
+  } catch(e) { document.getElementById('live-feed-wrap').innerHTML = `<div class="alert alert-error" style="margin:16px">${e.message}</div>`; }
+}
+
+function toggleAutoRefresh() {
+  if (autoRefreshTimer) {
+    clearInterval(autoRefreshTimer);
+    autoRefreshTimer = null;
+    document.getElementById('auto-btn').textContent = '▶ AUTO';
+  } else {
+    autoRefreshTimer = setInterval(loadLiveFeed, 5000);
+    document.getElementById('auto-btn').textContent = '⏸ STOP';
+    loadLiveFeed();
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// ANALYTICS
+// ══════════════════════════════════════════════════════════════
+async function loadAnalytics() {
+  loadHeatmap();
+  loadMerchantChart();
+  loadAlerts();
+}
+
+async function loadHeatmap() {
+  try {
+    const data = await api('/admin/analytics/heatmap');
+    const max = Math.max(...data.map(r => r.fraud_count), 1);
+    document.getElementById('heatmap-wrap').innerHTML = `
+      <table>
+        <thead><tr><th>LOCATION</th><th>FRAUD COUNT</th><th>AMOUNT</th><th>AVG RISK</th></tr></thead>
+        <tbody>${data.map(r => {
+          const intensity = r.fraud_count / max;
+          return `<tr>
+            <td>${r.location || '—'}</td>
+            <td><div style="display:flex;align-items:center;gap:8px">
+              <div style="width:${Math.round(intensity*80)}px;height:6px;background:rgba(255,56,96,${0.3+intensity*0.7});border-radius:3px"></div>
+              <strong style="color:var(--accent2)">${r.fraud_count}</strong>
+            </div></td>
+            <td>₹${Number(r.total_amount||0).toLocaleString('en-IN')}</td>
+            <td>${r.avg_risk || 0}%</td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>`;
+  } catch(e) {}
+}
+
+async function loadMerchantChart() {
+  try {
+    const data = await api('/admin/analytics/merchants');
+    if (charts.merchant) charts.merchant.destroy();
+    charts.merchant = new Chart(document.getElementById('merchant-chart'), {
+      type:'bar',
+      data:{
+        labels: data.map(r => r.business_name),
+        datasets:[{ label:'Fraud Rate %', data: data.map(r => r.fraud_rate_pct||0),
+          backgroundColor: data.map(r => r.risk_level === 'HIGH' ? 'rgba(255,56,96,.6)' : r.risk_level==='MEDIUM'?'rgba(245,166,35,.6)':'rgba(0,229,255,.6)'),
+          borderWidth:0, borderRadius:4 }]
+      },
+      options:{ indexAxis:'y', responsive:true,
+        plugins:{ legend:{ display:false } },
+        scales:{
+          x:{ ticks:{ color:'#7d8590', font:{size:9} }, grid:{ color:'#21262d' } },
+          y:{ ticks:{ color:'#7d8590', font:{size:9} }, grid:{ color:'#21262d' } }
+        }
+      }
+    });
+  } catch(e) {}
+}
+
+async function loadAlerts() {
+  try {
+    const rows = await api('/admin/fraud/alerts');
+    document.getElementById('alerts-wrap').innerHTML = `<table>
+      <thead><tr><th>TXN</th><th>USER</th><th>AMOUNT</th><th>LOCATION</th><th>SCORE</th><th>PREDICTION</th><th>TIME</th><th>WHY</th></tr></thead>
+      <tbody>${rows.map(r => `<tr>
+        <td><code style="color:var(--accent);font-size:10px">#${r.txn_id}</code></td>
+        <td>${r.name}<br><span style="font-size:9px;color:var(--text-dim)">${r.email}</span></td>
+        <td style="font-weight:700">₹${Number(r.amount).toLocaleString('en-IN')}</td>
+        <td>${r.location||'—'}</td>
+        <td>${scoreBar(r.fraud_score)}</td>
+        <td>${predBadge(r.prediction)}</td>
+        <td style="font-size:10px;color:var(--text-dim)">${(r.txn_time||'').slice(0,16)}</td>
+        <td><button class="btn btn-ghost btn-sm" onclick='openExplanationData(${r.txn_id}, ${JSON.stringify(r.explanation)})'>WHY?</button></td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+  } catch(e) {}
+}
+
+// ══════════════════════════════════════════════════════════════
+// USERS
+// ══════════════════════════════════════════════════════════════
+async function loadUsers() {
+  try {
+    usersData = await api('/admin/users');
+    renderUsers(usersData);
+  } catch(e) { document.getElementById('users-wrap').innerHTML = `<div class="alert alert-error" style="margin:16px">${e.message}</div>`; }
+}
+
+function filterUsers() {
+  const q = document.getElementById('user-search').value.toLowerCase();
+  renderUsers(usersData.filter(u => (u.name+u.email).toLowerCase().includes(q)));
+}
+
+function renderUsers(users) {
+  document.getElementById('users-wrap').innerHTML = `<table>
+    <thead><tr><th>ID</th><th>NAME</th><th>EMAIL</th><th>LOCATION</th><th>TOTAL TXN</th><th>FRAUD TXN</th><th>AVG RISK</th><th>STATUS</th><th>ACTIONS</th></tr></thead>
+    <tbody>${users.map(u => `<tr>
+      <td style="color:var(--text-dim)">${u.user_id}</td>
+      <td>${u.name}</td>
+      <td style="font-size:10px">${u.email}</td>
+      <td>${u.usual_location||'—'}</td>
+      <td>${u.total_txns||0}</td>
+      <td style="color:var(--accent2);font-weight:700">${u.fraud_txns||0}</td>
+      <td>${scoreBar(u.avg_risk_score)}</td>
+      <td>${u.status==='BLOCKED'?'<span class="badge badge-blocked">BLOCKED</span>':'<span class="badge badge-active">ACTIVE</span>'}</td>
+      <td>
+        ${u.status==='ACTIVE'
+          ? `<button class="btn btn-danger btn-sm" onclick="adminBlockUser(${u.user_id})">BLOCK</button>`
+          : `<button class="btn btn-success btn-sm" onclick="adminUnblockUser(${u.user_id})">UNBLOCK</button>`}
+      </td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+async function adminBlockUser(id) {
+  if (!confirm(`Block user #${id}?`)) return;
+  try { await api(`/admin/users/${id}/block`, { method:'POST' }); loadUsers(); } catch(e) { alert(e.message); }
+}
+async function adminUnblockUser(id) {
+  try { await api(`/admin/users/${id}/unblock`, { method:'POST' }); loadUsers(); } catch(e) { alert(e.message); }
+}
+
+// ══════════════════════════════════════════════════════════════
+// MERCHANTS
+// ══════════════════════════════════════════════════════════════
+async function loadMerchants() {
+  try {
+    const rows = await api('/admin/merchants');
+    document.getElementById('merchants-wrap').innerHTML = `<table>
+      <thead><tr><th>ID</th><th>BUSINESS</th><th>UPI ID</th><th>CATEGORY</th><th>RISK LEVEL</th><th>STATUS</th><th>ACTIONS</th></tr></thead>
+      <tbody>${rows.map(m => `<tr>
+        <td>${m.merchant_id}</td>
+        <td>${m.business_name}</td>
+        <td style="font-size:10px;color:var(--text-dim)">${m.upi_id||'—'}</td>
+        <td>${m.category||'—'}</td>
+        <td><span class="badge badge-${(m.risk_level||'').toLowerCase()}">${m.risk_level||'—'}</span></td>
+        <td>${m.status==='BLOCKED'?'<span class="badge badge-blocked">BLOCKED</span>':'<span class="badge badge-active">ACTIVE</span>'}</td>
+        <td>
+          ${m.status==='ACTIVE'
+            ? `<button class="btn btn-danger btn-sm" onclick="adminBlockMerchant(${m.merchant_id})">BLOCK</button>`
+            : `<button class="btn btn-success btn-sm" onclick="adminUnblockMerchant(${m.merchant_id})">UNBLOCK</button>`}
+        </td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+  } catch(e) {}
+}
+
+async function adminBlockMerchant(id) {
+  if (!confirm(`Block merchant #${id}?`)) return;
+  try { await api(`/admin/merchants/${id}/block`, {method:'POST'}); loadMerchants(); } catch(e) { alert(e.message); }
+}
+async function adminUnblockMerchant(id) {
+  try { await api(`/admin/merchants/${id}/unblock`, {method:'POST'}); loadMerchants(); } catch(e) { alert(e.message); }
+}
+
+async function adminReverse(id) {
+  if (!confirm(`Reverse transaction #${id}?`)) return;
+  try { await api(`/admin/transactions/${id}/reverse`, {method:'POST'}); loadLiveFeed(); } catch(e) { alert(e.message); }
+}
+
+// ══════════════════════════════════════════════════════════════
+// OTP LOGS
+// ══════════════════════════════════════════════════════════════
+async function loadOtpLogs() {
+  try {
+    const rows = await api('/admin/otp-logs');
+    document.getElementById('otp-wrap').innerHTML = `<table>
+      <thead><tr><th>ID</th><th>USER</th><th>CODE</th><th>PURPOSE</th><th>IP</th><th>TIME</th><th>VERIFIED</th></tr></thead>
+      <tbody>${rows.map(r => `<tr>
+        <td style="color:var(--text-dim)">${r.otp_id}</td>
+        <td>${r.name}</td>
+        <td><code style="letter-spacing:4px;color:var(--accent)">${r.otp_code}</code></td>
+        <td>${r.purpose}</td>
+        <td style="font-size:10px;color:var(--text-dim)">${r.ip||'—'}</td>
+        <td style="font-size:10px;color:var(--text-dim)">${(r.sent_time||'').slice(0,16)}</td>
+        <td>${r.verified ? '<span class="badge badge-active">✓ YES</span>' : '<span class="badge badge-blocked">✗ NO</span>'}</td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+  } catch(e) {}
+}
+
+// ══════════════════════════════════════════════════════════════
+// EXPLANATION MODAL
+// ══════════════════════════════════════════════════════════════
+async function openExplanation(txnId) {
+  try {
+    const r = await api(`/fraud/result/${txnId}`);
+    openExplanationData(txnId, r.explanation);
+  } catch(e) { alert(e.message); }
+}
+
+function openExplanationData(txnId, expData) {
+  const exp = typeof expData === 'string' ? (() => { try { return JSON.parse(expData); } catch { return {}; } })() : (expData || {});
+  const factors = exp.risk_factors || {};
+
+  const factorLabels = {
+    amount_anomaly:   '💰 Amount Anomaly',
+    location_anomaly: '📍 Location Anomaly',
+    device_mismatch:  '📱 Device Mismatch',
+    high_frequency:   '⚡ High Frequency',
+    risky_merchant:   '🏪 Risky Merchant',
+    night_time:       '🌙 Night Transaction'
+  };
+
+  document.getElementById('modal-content').innerHTML = `
+    <div class="modal-section">
+      <div class="modal-section-title">SUMMARY</div>
+      <div style="background:var(--surface2);border-radius:6px;padding:12px;font-size:12px;color:var(--text-dim)">${exp.summary || 'No summary available.'}</div>
+    </div>
+
+    <div class="modal-section">
+      <div class="modal-section-title">WHY — HOW IT HAPPENED</div>
+      <ul class="explanation-list">${(exp.how || ['No anomalies detected']).map(h => `<li>${h}</li>`).join('')}</ul>
+    </div>
+
+    <div class="modal-section">
+      <div class="modal-section-title">FROM WHERE — FRAUD ORIGIN</div>
+      <div class="source-tags">${(exp.from_where || ['Unknown']).map(s => `<span class="source-tag">${s}</span>`).join('')}</div>
+    </div>
+
+    <div class="modal-section">
+      <div class="modal-section-title">RISK FACTORS</div>
+      <div class="factor-grid">${Object.entries(factorLabels).map(([key, label]) => `
+        <div class="factor-chip ${factors[key] ? 'active' : 'inactive'}">
+          ${factors[key] ? '⚠' : '✓'} ${label}
+        </div>`).join('')}</div>
+    </div>
+
+    ${exp.transaction_context ? `
+    <div class="modal-section">
+      <div class="modal-section-title">TRANSACTION CONTEXT</div>
+      <table style="font-size:11px">
+        ${Object.entries({
+          'Amount': `₹${Number(exp.transaction_context.amount||0).toLocaleString('en-IN')}`,
+          'Avg Amount': `₹${Number(exp.transaction_context.avg_amount||0).toLocaleString('en-IN')}`,
+          'Location': exp.transaction_context.location || '—',
+          'Usual Location': exp.transaction_context.usual_location || '—',
+          'Device': exp.transaction_context.device || '—',
+          'Usual Device': exp.transaction_context.usual_device || '—',
+          'Merchant': exp.transaction_context.merchant || '—',
+          'Merchant Risk': exp.transaction_context.merchant_risk || '—',
+          'Geo Distance': `${exp.transaction_context.geo_distance_km || 0} km`,
+          'Time Risk': exp.transaction_context.time_risk || '—'
+        }).map(([k,v]) => `<tr><td style="color:var(--text-dim);padding:5px 0;width:140px">${k}</td><td style="padding:5px 0">${v}</td></tr>`).join('')}
+      </table>
+    </div>` : ''}
+  `;
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modal-overlay')) {
+    document.getElementById('modal-overlay').classList.remove('open');
+  }
+}
+</script>
+</body>
+</html>
